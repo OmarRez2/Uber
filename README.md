@@ -2,6 +2,14 @@
 
 End-to-end business intelligence project analyzing Uber trip demand, revenue, vehicle performance, time patterns, and location behavior using Power BI and SQL Server.
 
+[![Portfolio](https://img.shields.io/badge/Portfolio-View%20case%20study-2563eb?style=flat-square)](https://omarrez2.github.io/projects/uber-trips-analytics/) ![Power BI](https://img.shields.io/badge/Power%20BI-DAX-f2c811?style=flat-square&logo=powerbi&logoColor=111827) ![SQL Server](https://img.shields.io/badge/SQL%20Server-T--SQL-cc2927?style=flat-square&logo=microsoftsqlserver&logoColor=white) ![Python](https://img.shields.io/badge/Python-Audit-3776ab?style=flat-square&logo=python&logoColor=white)
+
+**Full portfolio case study:** [omarrez2.github.io/projects/uber-trips-analytics](https://omarrez2.github.io/projects/uber-trips-analytics/)
+
+## Decision focus
+
+Help operations align vehicles and locations with demand while keeping route, time, and revenue efficiency visible.
+
 ## Dashboard preview
 
 ![Uber Trips Analytics dashboard](./dashboard-preview.png)
@@ -29,6 +37,12 @@ The project turns 103,728 trip-level records into an interactive Power BI report
 - Penn Station/Madison Sq West was the busiest pickup location with 4,475 trips.
 - After duration and speed quality checks, 103,438 valid trips averaged 15.08 mph.
 - Clean efficiency metrics produced an average fare of $4.43 per mile and $1.04 per minute.
+
+## Recommended actions
+
+- Align vehicle availability with the highest-demand days and most active pickup and drop-off locations.
+- Use UberX as a capacity-planning benchmark while comparing value and efficiency across vehicle types.
+- Track distance and duration exceptions to surface route or data-quality issues early.
 
 ## Analysis coverage
 
