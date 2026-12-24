@@ -1,7 +1,7 @@
 ﻿Uber SQL Query Results
 Generated: 2026-07-30T18:07:35
-Database: E:\BI Projects\Uber\uber_analysis.db
-SQL file: E:\BI Projects\Uber\Uber_Insights_Queries.sql
+Database: uber_analysis.db
+SQL file: Uber_Insights_Queries.sql
 
 Query 01: Confirm the grain: one row = one trip | rows=1 | file=Query_01.csv
 Query 02: Core KPIs: keep both revenue definitions until the business confirms one | rows=1 | file=Query_02.csv

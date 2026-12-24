@@ -1,92 +1,101 @@
 # Uber Trips Analytics
 
-End-to-end business intelligence project analyzing Uber trip demand, revenue, vehicle performance, time patterns, and location behavior using Power BI and SQL Server.
+<p>
+  <picture>
+    <source media="(max-width: 1011px)" srcset="assets/finding-phone.svg">
+    <img src="assets/finding.svg" width="100%" alt="Uber Trips: Sunday only leads because June had five. Per day, Wednesday is busiest. Average trips per day in June 2024: Monday 3,663, Tuesday 3,775, Wednesday 3,930, Thursday 2,793, Friday 2,315, Saturday 3,733, Sunday 3,833.">
+  </picture>
+</p>
 
-[![Portfolio](https://img.shields.io/badge/Portfolio-View%20case%20study-2563eb?style=flat-square)](https://omarrez2.github.io/projects/uber-trips-analytics/) ![Power BI](https://img.shields.io/badge/Power%20BI-DAX-f2c811?style=flat-square&logo=powerbi&logoColor=111827) ![SQL Server](https://img.shields.io/badge/SQL%20Server-T--SQL-cc2927?style=flat-square&logo=microsoftsqlserver&logoColor=white) ![Python](https://img.shields.io/badge/Python-Audit-3776ab?style=flat-square&logo=python&logoColor=white)
+Wednesday averages 3,930 trips a day, against 3,833 for Sunday. The data covers 103,728 trips in June 2024.
 
-**Full portfolio case study:** [omarrez2.github.io/projects/uber-trips-analytics](https://omarrez2.github.io/projects/uber-trips-analytics/)
+[Case study](https://omarrez2.github.io/projects/uber-trips-analytics/) · [Power BI report](Uber_Project.pbix) · [SQL Server queries](Uber_Insights_Queries_SQLServer.sql) · [Query results](Uber_Query_Results/)
 
-## Decision focus
+![Power BI overview page with six KPI cards, bookings by payment type and day or night, bookings by day of June, a vehicle table and pickup location charts](dashboard-preview.png)
 
-Help operations align vehicles and locations with demand while keeping route, time, and revenue efficiency visible.
+## The question
 
-## Dashboard preview
+When and where is demand highest, which vehicles carry it, and how efficient are trips once bad records are excluded? The data is a public dataset of Uber trips from June 2024.
 
-![Uber Trips Analytics dashboard](./dashboard-preview.png)
+## What I built
 
-## Project overview
+- A Power BI report with three pages (Overview, Time Analysis and a Details drill-through page) and two tooltip pages (Trip Snapshot and Dashboard Guide).
+- A SQL Server setup script with trip and location tables, five indexes and reporting views.
+- 17 analysis queries in T-SQL, with a SQLite version and the exported result of each one.
+- Python scripts for the SQLite audit database and the SQL Server import files.
 
-The project turns 103,728 trip-level records into an interactive Power BI report supported by a reusable SQL Server data model and a library of analytical queries. The report includes Overview, Time Analysis, Details, Trip Snapshot, and Dashboard Guide pages.
+## Headline numbers
 
-## Key KPIs
-
-| Metric | Result |
+| Measure | Result |
 |---|---:|
-| Total bookings | 103,728 |
-| Fare revenue | $1,348,291.45 |
-| Booking value including surge | $1,553,672.81 |
+| Bookings | 103,728 |
+| Fare revenue (fare only) | $1,348,291.45 |
+| Booking value (fare plus surge) | $1,553,672.81 |
 | Average booking value | $14.98 |
-| Total trip distance | 348,933.81 miles |
-| Average trip distance | 3.36 miles |
-| Average trip duration | 15.86 minutes |
+| Average trip | 3.36 miles, 15.86 minutes |
+| Fare per mile: mean of each valid trip's fare ÷ distance | $4.43 |
 
-## Key findings
+I keep both money definitions because the data does not say which one the business treats as revenue. The report cards use booking value. The query results mostly use fare only.
 
-- UberX was the leading vehicle type with 38,744 bookings and $507,140.77 in fare revenue.
-- June 26 recorded the highest daily demand with 4,947 bookings.
-- Penn Station/Madison Sq West was the busiest pickup location with 4,475 trips.
-- After duration and speed quality checks, 103,438 valid trips averaged 15.08 mph.
-- Clean efficiency metrics produced an average fare of $4.43 per mile and $1.04 per minute.
+## What I found
 
-## Recommended actions
+- **Weekdays need a per-day average.** Saturday and Sunday each occur five times in June 2024, the other weekdays four times.
+- **UberX carries the most trips:** 38,744 bookings (37.4%).
+- **Demand peaks in the 3 pm hour.** From 06:00 to 17:59 the SQL queries count 72.8% of bookings. The report ends its day at 16:59, so its Day Trip share is lower (65.3%).
+- **Surge looks like a recording rule.** It appears on 94.8% of Uber Pay trips but only two cash trips.
+- **290 trips failed the duration or speed checks.** The efficiency figures use the other 103,438.
 
-- Align vehicle availability with the highest-demand days and most active pickup and drop-off locations.
-- Use UberX as a capacity-planning benchmark while comparing value and efficiency across vehicle types.
-- Track distance and duration exceptions to surface route or data-quality issues early.
+## What I would do next
 
-## Analysis coverage
+These are suggestions from the data, not results anyone has measured.
 
-- Booking, fare, surge, distance, and duration KPIs
-- Daily, weekday, hourly, and 10-minute demand patterns
-- Day-versus-night performance
-- Vehicle and payment-method comparisons
-- Pickup, drop-off, and route analysis
-- Passenger-count distribution
-- Data-quality and trip-efficiency checks
+- Plan vehicle supply on average demand per weekday, not on monthly totals.
+- Ask the data owner how surge is recorded by payment type before reporting surge revenue.
+- Keep the distance and duration checks running so bad trips stay out of the efficiency figures.
 
-## Technology
+## How I checked the numbers
 
-- Power BI and DAX
-- SQL Server and T-SQL
-- Power BI Project (`.pbip`) / TMDL semantic model
-- Python and SQLite for reproducible audit outputs
-- Excel and CSV source data
+[Query 1](Uber_Insights_Queries_SQLServer.sql) confirms one row per trip, query 3 counts impossible durations and speeds, and query 8 compares weekdays per calendar day. A valid trip lasts more than 0 and at most 240 minutes, at 100 mph or less. Every query result is in [Uber_Query_Results](Uber_Query_Results/) as a CSV file. The T-SQL and SQLite versions return the same rows for all 17 queries; only the order of ties differs in queries 10 and 16. Rebuilding the database from a fresh copy of this repository gives the same results.
 
-## Repository guide
+## What the data cannot show
 
-| Path | Purpose |
+- One month of data cannot show seasonality or a trend.
+- It cannot settle whether surge belongs in revenue.
+- It records trips that happened, so it says nothing about requests that went unserved.
+
+## How to run it
+
+1. Open `Uber_Project.pbix` in Power BI Desktop. This is the quickest way to see the report.
+2. To read the model as text, open `Uber_Project_Editable/Uber_Project.pbip`. Its two Excel sources use absolute paths from my computer, so change them in Power Query before refreshing.
+3. To run the 17 queries without a database server, build the local SQLite database from the two Excel files, then run them:
+
+   ```sh
+   python -m pip install openpyxl
+   python build_uber_analysis_db.py
+   python run_uber_queries.py
+   ```
+
+4. To load the same data into SQL Server Express, build the database as above, then run `Import_Uber_To_SQLServer.bat`. It creates the `Uber` database, loads the three tables, checks the row counts and runs the T-SQL queries. It stops without changing any rows if it finds a partial import.
+
+## Repository files
+
+| Path | What it is |
 |---|---|
-| `Uber_Project.pbix` | Ready-to-open Power BI report |
-| `Uber_Project_Editable/` | Source-controlled PBIP report and semantic model |
-| `Setup_Uber_SQLServer.sql` | SQL Server database, tables, indexes, and views |
-| `Uber_Insights_Queries_SQLServer.sql` | SQL Server analysis queries |
-| `Uber_Insights_Queries.sql` | SQLite analysis queries |
-| `Uber_Query_Results/` | Exported query results for review |
-| `Uber Trip Details.xlsx` | Trip-level source data |
-| `Location Table.xlsx` | Location lookup data |
-| `Images/` | Report visual assets |
+| [Uber_Project.pbix](Uber_Project.pbix) | The finished Power BI report |
+| [Uber_Project_Editable/](Uber_Project_Editable/) | PBIP report and TMDL model. It also holds a leftover page, `Duplicate of Overview`, that the PBIX does not have. |
+| [Uber Trip Details.xlsx](Uber%20Trip%20Details.xlsx), [Location Table.xlsx](Location%20Table.xlsx) | Source data |
+| [official_taxi_zone_lookup.csv](official_taxi_zone_lookup.csv) | Taxi zone lookup used by the audit database |
+| [Setup_Uber_SQLServer.sql](Setup_Uber_SQLServer.sql) | SQL Server database, tables, indexes and views |
+| [Uber_Insights_Queries_SQLServer.sql](Uber_Insights_Queries_SQLServer.sql) | The 17 queries in T-SQL |
+| [Uber_Insights_Queries.sql](Uber_Insights_Queries.sql) | The same analysis for SQLite |
+| [Uber_Query_Results/](Uber_Query_Results/) | One CSV per query and a summary |
+| [SQLServer_Query_Test_Output.txt](SQLServer_Query_Test_Output.txt) | Recorded output of a SQL Server run |
+| [build_uber_analysis_db.py](build_uber_analysis_db.py) | Builds the SQLite audit database from the two Excel files |
+| [prepare_sqlserver_data.py](prepare_sqlserver_data.py), [Import_Uber_To_SQLServer.bat](Import_Uber_To_SQLServer.bat) | SQL Server import |
+| [run_uber_queries.py](run_uber_queries.py), [Run_Uber_Queries.bat](Run_Uber_Queries.bat) | Run the SQLite queries and export the results |
+| [Images/](Images/) | Report icons and backgrounds |
+| [dashboard-preview.png](dashboard-preview.png) | The screenshot above |
 
-## How to explore
+---
 
-1. Open `Uber_Project.pbix` in Power BI Desktop for the fastest review.
-2. For source control and model inspection, open `Uber_Project_Editable/Uber_Project.pbip`.
-3. To recreate the SQL Server layer, run `Import_Uber_To_SQLServer.bat` on a machine with SQL Server Express and Windows Authentication.
-4. Open `Uber_Insights_Queries_SQLServer.sql` in SQL Server Management Studio to reproduce the analysis.
-
-## Data note
-
-The data is used for educational and portfolio analysis. Revenue is presented both as fare-only and fare-plus-surge because the final business definition should be confirmed with the data owner.
-
-## Author
-
-[OmarRez2](https://github.com/OmarRez2)
+Built by [Omar Rezk](https://omarrez2.github.io) · [LinkedIn](https://www.linkedin.com/in/omar-rezk-70868b211/) · [More projects](https://omarrez2.github.io/projects/)

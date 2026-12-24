@@ -41,7 +41,7 @@ if "%CURRENT_COUNTS%"=="103728|265|265" (
 )
 
 if not "%CURRENT_COUNTS%"=="0|0|0" (
-    echo ERROR: The database contains a partial or different import: %CURRENT_COUNTS%
+    echo ERROR: The database contains a partial or different import: "%CURRENT_COUNTS%"
     echo No rows were changed. Review the existing tables before retrying.
     goto :error
 )
