@@ -1,6 +1,13 @@
 # Uber Trips Analytics
 
-Wednesday is the busiest weekday at 3,930 trips per calendar day, against 3,833 for Sunday, which only leads on raw totals because June 2024 had five Sundays.
+<p>
+  <picture>
+    <source media="(max-width: 1011px)" srcset="assets/finding-phone.svg">
+    <img src="assets/finding.svg" width="100%" alt="Uber Trips: Sunday only leads because June had five. Per day, Wednesday is busiest. Average trips per day in June 2024: Monday 3,663, Tuesday 3,775, Wednesday 3,930, Thursday 2,793, Friday 2,315, Saturday 3,733, Sunday 3,833.">
+  </picture>
+</p>
+
+Wednesday averages 3,930 trips a day, against 3,833 for Sunday. The data covers 103,728 trips in June 2024.
 
 [Case study](https://omarrez2.github.io/projects/uber-trips-analytics/) · [Power BI report](Uber_Project.pbix) · [SQL Server queries](Uber_Insights_Queries_SQLServer.sql) · [Query results](Uber_Query_Results/)
 
