@@ -96,7 +96,9 @@ def export_query(
 
 def main() -> None:
     if not SOURCE_DB.exists():
-        raise FileNotFoundError(f"SQLite source database was not found: {SOURCE_DB}")
+        raise FileNotFoundError(
+            f"{SOURCE_DB} was not found. Build it first: python build_uber_analysis_db.py"
+        )
 
     OUTPUT_DIR.mkdir(exist_ok=True)
     connection = sqlite3.connect(f"file:{SOURCE_DB}?mode=ro", uri=True)

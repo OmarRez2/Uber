@@ -74,6 +74,7 @@ def query_title(statement: str, query_number: int) -> str:
 def main() -> int:
     if not DATABASE_PATH.exists():
         print(f"ERROR: Database not found: {DATABASE_PATH}")
+        print("Build it first: python build_uber_analysis_db.py")
         return 1
     if not SQL_PATH.exists():
         print(f"ERROR: SQL file not found: {SQL_PATH}")
@@ -86,8 +87,8 @@ def main() -> int:
     summary_lines = [
         "Uber SQL Query Results",
         f"Generated: {datetime.now().isoformat(timespec='seconds')}",
-        f"Database: {DATABASE_PATH}",
-        f"SQL file: {SQL_PATH}",
+        f"Database: {DATABASE_PATH.name}",
+        f"SQL file: {SQL_PATH.name}",
         "",
     ]
 

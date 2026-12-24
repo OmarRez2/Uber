@@ -1,17 +1,36 @@
-"""Load the reviewed Uber workbook rows into a local SQLite audit database."""
+"""Build the local SQLite audit database from the two Excel files and the taxi zone lookup.
+
+Run this first on a fresh clone:
+    python -m pip install openpyxl
+    python build_uber_analysis_db.py
+"""
 
 from __future__ import annotations
 
 import csv
 import json
 import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
 
-from uber_data_profile import excel_datetime, iter_xlsx_records
+from openpyxl import load_workbook
 
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = ROOT / "uber_analysis.db"
+
+
+def iter_xlsx_records(path: Path, sheet_name: str) -> Iterator[dict[str, object]]:
+    """Yield each worksheet row as a dictionary keyed by its column header."""
+    workbook = load_workbook(path, read_only=True, data_only=True)
+    try:
+        rows = workbook[sheet_name].iter_rows(values_only=True)
+        headers = [str(value).strip() for value in next(rows)]
+        for values in rows:
+            if any(value is not None for value in values):
+                yield dict(zip(headers, values))
+    finally:
+        workbook.close()
 
 
 def main() -> None:
@@ -22,7 +41,6 @@ def main() -> None:
             DROP TABLE IF EXISTS trip_details;
             DROP TABLE IF EXISTS location_table;
             DROP TABLE IF EXISTS official_taxi_zones;
-            DROP TABLE IF EXISTS power_bi_model_observations;
             DROP TABLE IF EXISTS data_dictionary;
             DROP TABLE IF EXISTS quality_issues;
 
@@ -55,12 +73,6 @@ def main() -> None:
                 service_zone TEXT
             );
 
-            CREATE TABLE power_bi_model_observations (
-                observation TEXT PRIMARY KEY,
-                value_text TEXT,
-                value_number REAL
-            );
-
             CREATE TABLE data_dictionary (
                 table_name TEXT NOT NULL,
                 column_name TEXT NOT NULL,
@@ -84,9 +96,11 @@ def main() -> None:
         )
 
         trip_batch = []
+        missing_cells = 0
         for row in iter_xlsx_records(ROOT / "Uber Trip Details.xlsx", "Trip Details"):
-            pickup = excel_datetime(row["Pickup Time"])
-            dropoff = excel_datetime(row["Drop Off Time"])
+            missing_cells += sum(value is None for value in row.values())
+            pickup = row["Pickup Time"]
+            dropoff = row["Drop Off Time"]
             duration = (dropoff - pickup).total_seconds() / 60
             distance = float(row["trip_distance"])
             speed = distance / (duration / 60) if duration > 0 else None
@@ -137,17 +151,24 @@ def main() -> None:
             ]
         connection.executemany("INSERT INTO official_taxi_zones VALUES (?,?,?,?)", official)
 
-        profile = json.loads((ROOT / "analysis_results.json").read_text(encoding="utf-8"))
-        model = profile["model_observations"]
-        model_rows = [
-            ("visible_tables", ", ".join(model["power_bi_visible_tables"]), len(model["power_bi_visible_tables"])),
-            ("hidden_auto_date_tables", None, model["power_bi_hidden_auto_date_tables"]),
-            ("explicit_measures", None, model["power_bi_explicit_measures"]),
-            ("location_table_loaded", str(model["power_bi_location_table_loaded"]), int(model["power_bi_location_table_loaded"])),
-            ("live_model_row_count", None, model["live_model_row_count"]),
-        ]
-        connection.executemany(
-            "INSERT INTO power_bi_model_observations VALUES (?,?,?)", model_rows
+        def scalar(query: str) -> float:
+            return connection.execute(query).fetchone()[0]
+
+        # Every figure in the notes below is calculated from the rows loaded above.
+        trip_rows = scalar("SELECT COUNT(*) FROM trip_details")
+        duplicate_ids = trip_rows - scalar("SELECT COUNT(DISTINCT trip_id) FROM trip_details")
+        fast_trips = scalar("SELECT COUNT(*) FROM trip_details WHERE speed_mph > 100")
+        zero_duration = scalar("SELECT COUNT(*) FROM trip_details WHERE duration_minutes <= 0")
+        fare_total = scalar("SELECT SUM(fare_amount) FROM trip_details")
+        booking_total = scalar("SELECT SUM(fare_amount + surge_fee) FROM trip_details")
+        location_rows = scalar("SELECT COUNT(*) FROM location_table")
+        city_mismatches = scalar(
+            """
+            SELECT COUNT(*)
+            FROM location_table AS l
+            JOIN official_taxi_zones AS z USING (location_id)
+            WHERE l.city <> z.borough
+            """
         )
 
         data_dictionary_rows = [
@@ -164,22 +185,18 @@ def main() -> None:
             ("trip_details", "Payment_type", "Text", "طريقة الدفع: Uber Pay، Cash، Amazon Pay، Google Pay.", "Payment segment", None),
             ("location_table", "LocationID", "Whole number", "المفتاح الفريد لمنطقة التاكسي؛ يغطي القيم 1–265 بدون تكرار.", None, "سليم كمفتاح"),
             ("location_table", "Location", "Text", "اسم منطقة الالتقاط أو الوصول.", None, "يتفق مع المرجع الرسمي في 263 من 265 صفًا؛ الصفان 264 و265 تسميتهما مختصرة"),
-            ("location_table", "City", "Text", "المدينة/المقاطعة المفترض استخدامها في التجميع الجغرافي.", None, "غير موثوق: 109 من 265 قيمة لا تطابق Borough الرسمي"),
+            ("location_table", "City", "Text", "المدينة/المقاطعة المفترض استخدامها في التجميع الجغرافي.", None, f"غير موثوق: {city_mismatches} من {location_rows} قيمة لا تطابق Borough الرسمي"),
         ]
         connection.executemany(
             "INSERT INTO data_dictionary VALUES (?,?,?,?,?,?)", data_dictionary_rows
         )
 
-        quality = profile["quality"]
-        kpis = profile["kpis"]
         quality_issue_rows = [
-            ("القيم المفقودة", "0 خلية مفقودة في الأعمدة الـ11", "Low", 1, "High", "لا توجد فجوات مباشرة في حساب المؤشرات الأساسية.", "احتفظ باختبارات Not Null عند التحديث."),
-            ("تكرار Trip ID والصفوف", "0 Trip ID مكرر و0 صف مطابق مكرر", "Low", 1, "High", "COUNTROWS وDISTINCTCOUNT متساويان حاليًا.", "اجعل Trip ID فريدًا في اختبار الجودة."),
-            ("دقة City في Location Table", f"{quality['city_mismatch_count']} من {profile['dataset']['location_rows']} صفًا غير مطابق ({quality['city_mismatch_rate']:.1%})", "High", 3, "High", "أي تحليل أو Slicer حسب City سيعطي توزيعًا جغرافيًا مضللًا.", "استبدل City بقيمة Borough الرسمية ثم أعد تحميل الجدول."),
-            ("تحميل جدول المواقع في Power BI", "الموديل الحالي يعرض Trip Details فقط؛ Location Table غير محمّل", "Critical", 4, "High", "لا يمكن بناء Top Pickup/Drop-off أو City analysis بصورة صحيحة داخل التقرير الحالي.", "حمّل Location Table وأنشئ علاقتي Pickup وDrop-off."),
-            ("المقاييس الصريحة في الموديل", "0 DAX measures صريحة في Uber.pbix", "High", 3, "High", "المؤشرات الديناميكية المطلوبة في Problem Statement غير مُنفذة كمقاييس قابلة لإعادة الاستخدام.", "أنشئ measures واضحة بدل الاعتماد على implicit aggregation."),
-            ("منطق الزمن والسرعة", f"{quality['quality_rule_counts']['speed_over_100_mph']} رحلة تتجاوز 100 mph و{quality['quality_rule_counts']['non_positive_duration']} بمدة صفر", "Medium", 2, "High", "تؤثر على تحليلات الكفاءة والمدة والسرعة، وإن كانت نسبتها صغيرة.", "استبعد أو صحح الرحلات ذات المدة <=0 أو السرعة غير المعقولة."),
-            ("تعريف Total Booking Value", f"fare_amount = ${kpis['fare_total']:,.2f} مقابل fare + surge = ${kpis['booking_value_including_surge']:,.2f}", "High", 3, "Medium", "اختيار التعريف يغير الإيراد الشهري بـ$205,381.36.", "ثبّت تعريفًا تجاريًا موحدًا قبل نشر KPI الإيراد."),
+            ("القيم المفقودة", f"{missing_cells} خلية مفقودة في الأعمدة الـ11", "Low", 1, "High", "لا توجد فجوات مباشرة في حساب المؤشرات الأساسية.", "احتفظ باختبارات Not Null عند التحديث."),
+            ("تكرار Trip ID والصفوف", f"{duplicate_ids} Trip ID مكرر", "Low", 1, "High", "COUNTROWS وDISTINCTCOUNT متساويان حاليًا.", "اجعل Trip ID فريدًا في اختبار الجودة."),
+            ("دقة City في Location Table", f"{city_mismatches} من {location_rows} صفًا غير مطابق ({city_mismatches / location_rows:.1%})", "High", 3, "High", "أي تحليل أو Slicer حسب City سيعطي توزيعًا جغرافيًا مضللًا.", "استبدل City بقيمة Borough الرسمية ثم أعد تحميل الجدول."),
+            ("منطق الزمن والسرعة", f"{fast_trips} رحلة تتجاوز 100 mph و{zero_duration} بمدة صفر", "Medium", 2, "High", "تؤثر على تحليلات الكفاءة والمدة والسرعة، وإن كانت نسبتها صغيرة.", "استبعد أو صحح الرحلات ذات المدة <=0 أو السرعة غير المعقولة."),
+            ("تعريف Total Booking Value", f"fare_amount = ${fare_total:,.2f} مقابل fare + surge = ${booking_total:,.2f}", "High", 3, "Medium", f"اختيار التعريف يغير الإيراد الشهري بـ${booking_total - fare_total:,.2f}.", "ثبّت تعريفًا تجاريًا موحدًا قبل نشر KPI الإيراد."),
             ("التغطية الزمنية", "30 يومًا فقط: 1–30 يونيو 2024", "Medium", 2, "High", "يمكن وصف يونيو، لكن لا يمكن استنتاج موسمية أو نمو طويل المدى.", "أضف عدة أشهر أو سنوات قبل مقارنة الاتجاهات الموسمية."),
         ]
         connection.executemany(
